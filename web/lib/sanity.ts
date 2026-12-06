@@ -16,7 +16,7 @@ export function urlFor(source: any) {
 
 const NO_CACHE = { cache: 'no-store' } as const
 
-export type Cohort = { label?: string; startYear?: number; endYear?: number };
+export type Cohort = { _id?: string; label?: string; startYear?: number; endYear?: number; isCurrent?: boolean };
 
 // Formats a cohort into a short "25/26" label; falls back to its `label` field.
 export function formatCohort(cohort: Cohort | null | undefined): string {
@@ -102,9 +102,24 @@ export async function getProjects() {
     `, {}, NO_CACHE)
   }
 
-  export async function getTeamMembers() {
+  // Cohorts that have at least one member, newest first — feeds the team page year dropdown.
+  export async function getCohorts() {
     return client.fetch(`
-      *[_type == "teamMember" && cohort->isCurrent == true] | order(isLead desc, displayOrder asc) {
+      *[_type == "teamCohort" && count(*[_type == "teamMember" && references(^._id)]) > 0] | order(startYear desc) {
+        _id,
+        label,
+        startYear,
+        endYear,
+        isCurrent
+      }
+    `, {}, NO_CACHE)
+  }
+
+  // No cohortId → current cohort's members.
+  export async function getTeamMembers(cohortId?: string) {
+    const filter = cohortId ? 'cohort._ref == $cohortId' : 'cohort->isCurrent == true'
+    return client.fetch(`
+      *[_type == "teamMember" && ${filter}] | order(isLead desc, displayOrder asc) {
         _id,
         name,
         role,
@@ -116,7 +131,7 @@ export async function getProjects() {
         linkedin,
         personalSite
       }
-    `, {}, NO_CACHE)
+    `, { cohortId: cohortId ?? null }, NO_CACHE)
   }
 
   export async function getSiteSettings() {

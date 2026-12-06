@@ -1,9 +1,13 @@
 import SectionHeader from '@/components/ui/SectionHeader';
 import TeamCard from '@/components/team/TeamCard';
-import { getTeamMembers, getCurrentCohort, formatCohort, urlFor } from '@/lib/sanity';
+import { getTeamMembers, getCurrentCohort, formatCohort, urlFor, type Cohort } from '@/lib/sanity';
 
-export default async function TeamSection({ showHeader = true }: { showHeader?: boolean }) {
-  const [teamMembers, cohort] = await Promise.all([getTeamMembers(), getCurrentCohort()]);
+// No `cohort` → the current cohort.
+export default async function TeamSection({ showHeader = true, cohort: selected }: { showHeader?: boolean; cohort?: Cohort }) {
+  const [teamMembers, cohort] = await Promise.all([
+    getTeamMembers(selected?._id),
+    selected ?? getCurrentCohort(),
+  ]);
   const cohortLabel = formatCohort(cohort);
   const title = `EXECUTIVE TEAM${cohortLabel ? ` ${cohortLabel}` : ''}`;
 
