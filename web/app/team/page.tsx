@@ -2,7 +2,8 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import TeamSection from '@/components/sections/TeamSection';
 import Footer from '@/components/Footer';
-import { getCurrentCohort, formatCohort } from '@/lib/sanity';
+import CohortSelect from '@/components/team/CohortSelect';
+import { getCohorts, getCurrentCohort, formatCohort, type Cohort } from '@/lib/sanity';
 
 export async function generateMetadata(): Promise<Metadata> {
   const cohort = await getCurrentCohort();
@@ -15,8 +16,12 @@ export async function generateMetadata(): Promise<Metadata> {
   };
 }
 
-export default async function TeamPage() {
-  const cohort = await getCurrentCohort();
+export default async function TeamPage({ searchParams }: { searchParams: Promise<{ year?: string }> }) {
+  const [{ year }, cohorts] = await Promise.all([searchParams, getCohorts() as Promise<Cohort[]>]);
+  // ?year=<startYear> picks a past cohort; unknown/missing year → current cohort.
+  const selected =
+    cohorts.find((c) => String(c.startYear) === year) ?? cohorts.find((c) => c.isCurrent) ?? cohorts[0];
+  const cohort = selected ?? (await getCurrentCohort());
   const cohortLabel = formatCohort(cohort);
   const heading = `EXECUTIVE TEAM${cohortLabel ? ` ${cohortLabel}` : ''}`;
 
@@ -28,16 +33,25 @@ export default async function TeamPage() {
           <span>/</span>
           <span className="text-[#E2FFFE]/60">Team</span>
         </nav>
-        <div className="pb-6 border-b border-white/10 mb-12">
+        <div className="pb-6 border-b border-white/10 mb-12 flex flex-wrap items-end justify-between gap-x-8 gap-y-4">
           <h1
             className="text-[clamp(40px,5vw,72px)] font-black uppercase leading-none text-[#E2FFFE] tracking-tight"
             style={{ fontFamily: 'var(--font-space-grotesk)' }}
           >
             {heading}
           </h1>
+          {cohorts.length > 0 && (
+            <CohortSelect
+              value={String(cohort?.startYear ?? '')}
+              options={cohorts.map((c) => ({
+                value: String(c.startYear),
+                label: c.startYear ? `${c.startYear}-${c.endYear ?? c.startYear + 1}` : (c.label ?? ''),
+              }))}
+            />
+          )}
         </div>
       </div>
-      <TeamSection showHeader={false} />
+      <TeamSection showHeader={false} cohort={selected} />
       <Footer />
     </main>
   );
